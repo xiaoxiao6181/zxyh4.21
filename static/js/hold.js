@@ -9,6 +9,9 @@ var is_ajax_list = 0;
 var timer_get_price = '';
 var timer_orderlist = '';
 var listionhajax = '';
+var currentCategory = 0;
+var orderListToken = 0;
+var historyReqId = 0;
 
 //hold_order_list();
 // change_category(0);
@@ -23,24 +26,24 @@ var html_type = 1;
  */
 function hold_order_list() {
     var url = "/index/user/orderlist?page=1&status=0";
-	
+    var token = ++orderListToken;
+    clearInterval(timer_get_price);
+    clearInterval(timer_orderlist);
+
 	AjaxUtil.get(url).then(res=>{
+		if (token !== orderListToken || currentCategory !== 0) return;
 		if(res.code==1){
-			resorderlist=res.data.list.data
+			resorderlist = (res.data && res.data.list && res.data.list.data) || [];
 			console.log(resorderlist)
 			var timestamp = Date.parse(new Date());
 			_ftime = timestamp / 1000;
-			// if (resorderlist.length >= 1) {
-			//     _ftime = resorderlist[0]['time'];
-			// } else {
-			//     var timestamp = Date.parse(new Date());
-			//     _ftime = timestamp / 1000;
-			// }
-			//show_order_list();
-			timer_get_price = setInterval("get_price()", 1000);
-			timer_orderlist = setInterval("show_order_list()", 1000);
+			clearInterval(timer_get_price);
+			clearInterval(timer_orderlist);
+			timer_get_price = setInterval(get_price, 1000);
+			timer_orderlist = setInterval(show_order_list, 1000);
+			show_order_list();
 		}
-	})
+	}, function(){})
     // $.get(url, function(resdata) {
     //     if (resdata) {
     //         resdata = jQuery.parseJSON(Base64.decode(resdata));
@@ -94,9 +97,10 @@ function getRandomInt(min, max) {
  */
 function show_order_list() {
     var html = '';
+    if (currentCategory !== 0) return false;
 
-    if (resorderlist.length == 0) {
-        $('.trade_history_list ul').html(' ');
+    if (!resorderlist || resorderlist.length == 0) {
+        $('.trade_history_list .slider-left ul').html('');
         return false;
     }
     _ftime++;
@@ -218,32 +222,48 @@ function show_order_list() {
  * @param  {[type]} type [description]
  * @return {[type]}      [description]
  */
-function change_category(type) {
+function showHistoryPanel() {
+    $('.slider-left').addClass('is-hidden');
+    $('.slider-right').removeClass('is-hidden');
+    $('.right-table').addClass('active');
+    $('.left-table').removeClass('active');
+}
 
-    $('.slider-right').css('transition-duration', '300ms');
-    $('.slider-left').css('transition-duration', '300ms');
+function showPositionPanel() {
+    $('.slider-right').addClass('is-hidden');
+    $('.slider-left').removeClass('is-hidden');
+    $('.left-table').addClass('active');
+    $('.right-table').removeClass('active');
+}
+
+function change_category(type) {
+    currentCategory = type;
+
     if (type == 0) {
+        historyReqId++;
         page = 1;
+        is_ajax_list = 0;
+        clearInterval(listionhajax);
+        listionhajax = '';
+        $('.uls').html('');
+        showPositionPanel();
         get_price();
-        hold_order_list()
-        $('.uls').html(' ');
-        $('.slider-left').css('transform', 'translate(0px, 0px) translateZ(0px)');
-        $('.slider-right').css('transform', 'translate(100%, 0px) translateZ(0px)');
-        $('.left-table').addClass('active');
-        $('.right-table').removeClass('active');
+        hold_order_list();
     }
 
     if (type == 1) {
-
+        orderListToken++;
+        historyReqId++;
         clearInterval(timer_get_price);
         clearInterval(timer_orderlist);
-        listionhajax = setInterval("listionh()", 1000);
+        clearInterval(listionhajax);
+        page = 1;
+        ispage = 1;
         is_ajax_list = 0;
+        $('.uls').html('');
+        showHistoryPanel();
         orderedlist();
-        $('.slider-left').css('transform', 'translate(-100%, 0px) translateZ(0px)');
-        $('.slider-right').css('transform', 'translate(0px, 0px) translateZ(0px)');
-        $('.right-table').addClass('active');
-        $('.left-table').removeClass('active');
+        listionhajax = setInterval(listionh, 1000);
     }
 }
 
@@ -252,21 +272,32 @@ function orderedlist() {
         return;
     }
 
-    setolist(html_type);
-    html_type = 1;
+    page = 1;
+    is_ajax_list = 0;
+    setolist(0);
 }
 
 function setolist(types) {
+    if (currentCategory !== 1) return;
     var url = "/index/user/orderlist?status=1&page=" + page;
     var html = '';
     if (is_ajax_list == 1) {
         return;
     }
     is_ajax_list = 1;
+    var myId = historyReqId;
+    var reqPage = page;
 	AjaxUtil.get(url).then(res=>{
-		if(res.code==1){
-			let res_list=res.data.list.data
+		if (myId !== historyReqId || currentCategory !== 1) {
+		    is_ajax_list = 0;
+		    return;
+		}
+		if(res && res.code==1){
+			let res_list = (res.data && res.data.list && res.data.list.data) || [];
 			if (res_list.length == 0) {
+			    if (reqPage === 1) {
+			        $('.trade_history_list .slider-right .uls').html('');
+			    }
 			    clearInterval(listionhajax);
 			    is_ajax_list = 1;
 			    return;
@@ -323,7 +354,7 @@ function setolist(types) {
 			            </li>';
 			
 			})
-			if (types == 0) {
+			if (types == 0 || reqPage === 1) {
 			    $('.trade_history_list .slider-right .uls').html(html);
 			} else {
 			    $('.trade_history_list .slider-right .uls').append(html);
@@ -331,12 +362,14 @@ function setolist(types) {
 			html = '';
 			page++;
 			is_ajax_list = 0;
+		} else {
+		    is_ajax_list = 0;
 		}
+	}, function(){
+		if (myId === historyReqId) is_ajax_list = 0;
 	})
     
 }
-
-listionhajax = setInterval("listionh()", 1000);
 
 /**
  * 监听高度
@@ -344,6 +377,7 @@ listionhajax = setInterval("listionh()", 1000);
  * @return {[type]} [description]
  */
 function listionh() {
+    if (currentCategory !== 1) return;
     if ($(".uls li:last").attr('ng-repeat')) {
         var ScrollTop = $(".uls li:last").offset().top;
 
@@ -368,7 +402,7 @@ return accSubtr(arg,this);
 } 
 function get_hold_order(oid) {
 
-    var url = "/index/user/get_hold_order?oid=" + oid;
+    var url = baseConfig.baseUrl + "/index/user/get_hold_order?oid=" + oid;
     $.get(url, function(data) {
         data = jQuery.parseJSON(Base64.decode(data));
 
