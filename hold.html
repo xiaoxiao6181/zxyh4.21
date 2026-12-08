@@ -107,6 +107,30 @@
             .trade_history header article:nth-of-type(1) p {
                 border-right: 1px solid #c1c1c1;
             }
+
+            .trade_history_list.slider {
+                visibility: visible !important;
+                overflow: auto;
+                background: #f3f3f3;
+            }
+
+            .trade_history_list .slider-slides {
+                height: auto;
+            }
+
+            .trade_history_list .slider-slide {
+                float: none;
+                width: 100% !important;
+                height: auto;
+                position: relative !important;
+                top: 0 !important;
+                left: 0 !important;
+                transform: none !important;
+            }
+
+            .trade_history_list .slider-slide.is-hidden {
+                display: none;
+            }
         </style>
         <div id="app">
             <div class="box">
@@ -133,8 +157,7 @@
                                 <ion-content class="trade_history scroll-content ionic-scroll scroll-content-false  has-header has-tabs"
                                 scroll="false">
                                     <header>
-                                        <article class="left-table" onclick="change_category(0)" class="active"
-                                        style="">
+                                        <article class="left-table active" onclick="change_category(0)">
                                             <p class="chicangmingxi" data-i18n="tradeHistory.positionDetails">
                                                 持仓明细
                                             </p>
@@ -145,13 +168,13 @@
                                             </p>
                                         </article>
                                     </header>
-                                    <div class="trade_history_list slider" style="visibility: visible;overflow:scroll;background: #f3f3f3;">
+                                    <div class="trade_history_list slider">
                                         <div class="slider-slides" ng-transclude="">
-                                            <ion-slide class="slider-slide slider-left" data-index="0" style="width: 100%px; left: 0px; transition-duration: 0ms; transform: translate(0px, 0px) translateZ(0px);">
+                                            <ion-slide class="slider-slide slider-left" data-index="0">
                                                 <ul>
                                                 </ul>
                                             </ion-slide>
-                                            <ion-slide class="slider-slide slider-right" data-index="1" style=" left: 0px; top: -100%;transition-duration: 0ms; transform: translate(414px, 0px) translateZ(0px);">
+                                            <ion-slide class="slider-slide slider-right is-hidden" data-index="1">
                                                 <ul class="uls">
                                                 </ul>
                                             </ion-slide>
