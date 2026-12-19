@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
     <head>
         <meta charset="utf-8">
         <meta content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no" name="viewport">
@@ -13,12 +13,12 @@
                 font-size: 35px;
             }
         </style>
-        <link rel="stylesheet" type="text/css" href="./static/css/common.css">
-        <link rel="stylesheet" type="text/css" href="./static/css/tipmask.css">
-        <script type="text/javascript" src="./static/js/bignumber.min.js"></script>
+        <link rel="stylesheet" type="text/css" href="./static/css/common.css?v=20261219">
+        <link rel="stylesheet" type="text/css" href="./static/css/tipmask.css?v=20261219">
+        <script type="text/javascript" src="./static/js/bignumber.min.js?v=20261219"></script>
     </head>
     <body>
-        <link rel="stylesheet" type="text/css" href="./static/css/swiper.min.css"/>
+        <link rel="stylesheet" type="text/css" href="./static/css/swiper.min.css?v=20261219"/>
         <style type="text/css">
             body {
                 background: white;
@@ -156,7 +156,7 @@
                     
                 </div>
                 
-                <script type="text/javascript" src="./static/js/jquery-1.9.1.min.js"></script>
+                <script type="text/javascript" src="./static/js/jquery-1.9.1.min.js?v=20261219"></script>
                 <script type="text/javascript">
                     $(function() {
                         var nav = "index";
@@ -202,12 +202,12 @@
             </div>
         </div>
         
-        <script src="./static/js/jquery-1.9.1.min.js"></script>
-        <script src="./static/js/ajaxUtil.js"></script>
-        <script src="./static/js/i18n.js"></script>
-        <script src="./static/js/utils.js"></script>
-        <script src="./static/js/swiper.min.js"></script>
-        <script src="./static/js/footer.js"></script>
+        <script src="./static/js/jquery-1.9.1.min.js?v=20261219"></script>
+        <script src="./static/js/ajaxUtil.js?v=20261219"></script>
+        <script src="./static/js/i18n.js?v=20261219"></script>
+        <script src="./static/js/utils.js?v=20261219"></script>
+        <script src="./static/js/swiper.min.js?v=20261219"></script>
+        <script src="./static/js/footer.js?v=20261219"></script>
         <script>
 			var allid=[]
             // 商品点击事件
@@ -240,10 +240,36 @@
                 return n;
             }
 
-            function renderProductList(product) {
-                var productHtml = '';
+            function normalizeProducts(product) {
+                var list = [];
                 $.each(product || [], function(k, v) {
                     if (!v) return;
+                    list.push({
+                        id: v.id,
+                        title: v.title || v.Name || v.name || '',
+                        Price: v.Price,
+                        Low: v.Low == null ? '' : v.Low,
+                        High: v.High == null ? '' : v.High,
+                        Close: v.Close
+                    });
+                });
+                return list;
+            }
+
+            function extractHomePayload(res) {
+                if (!res) return null;
+                if (typeof res === 'string') {
+                    try { res = JSON.parse(res); } catch (e) { return null; }
+                }
+                if (res.data && (res.data.product || res.data.banner || res.data.rec_lists)) return res.data;
+                if (res.product || res.banner || res.rec_lists) return res;
+                return res.data || null;
+            }
+
+            function renderProductList(product) {
+                var productHtml = '';
+                $.each(normalizeProducts(product), function(k, v) {
+                    if (!v || !v.id) return;
                     productHtml += `
                         <div style="align-items: center;display:flex;height: 50px;line-height: 50px;text-align: center;border-bottom: 1px solid rgb(165 160 160 / 20%);color: #656565;font-weight: bold;font-size:12px!important" onclick="startdo(${v.id})">
                             <span id="in_${v.id}" style="width: 24.5%;" key="0">${v.title}</span>
@@ -255,13 +281,103 @@
                 });
                 if (!productHtml) return false;
                 $(".goodsList").html(productHtml);
-                try { localStorage.setItem('homeProductCache', JSON.stringify(product)); } catch (e) {}
+                try { localStorage.setItem('homeProductCache', JSON.stringify(normalizeProducts(product))); } catch (e) {}
                 return true;
             }
 
-            // 加载首页数据。请求失败或产品为空时继续重试，避免登录后列表偶发空白。
-            function loadHomeData(retry) {
-                retry = retry || 0;
+            function applyHomeResponse(res) {
+                var payload = extractHomePayload(res);
+                var product = payload && payload.product;
+                if (countProducts(product) <= 0) return false;
+                try { $(".tc1").text(I18n.t('home.latestNews')); } catch (e) {}
+                renderProductList(product);
+                try {
+                    let swiperHtml = '';
+                    var banners = (payload && payload.banner) || [];
+                    if (!$.isArray(banners)) banners = [];
+                    banners.forEach(item => {
+                        swiperHtml += `<div class="swiper-slide">
+                            <a href="${item.url || '#'}">
+                                <img src="${baseConfig.baseUrl + item.path}" />
+                            </a>
+                        </div>`;
+                    });
+                    $(".swiper-wrapper").html(swiperHtml);
+                    var swiper2 = new Swiper('.swiper-container2', {
+                        loop: banners.length > 1,
+                        autoplay: { delay: 3000 },
+                        pagination: { el: '.swiper-pagination' }
+                    });
+                } catch (e) {
+                    console.error(e);
+                }
+                try {
+                    let recHtml = '';
+                    allid = [];
+                    $.each((payload && payload.rec_lists) || [], function(k, v) {
+                        if (!v) return;
+                        allid.push(v.id)
+                        var ps = Number((((v.Price - v.Close) / v.Close) * 100) || 0).toFixed(1);
+                        recHtml += `
+                            <div onclick="startdo(${v.id})" style="display:inline-block;width:30%;margin-top:10px;border-radius:5px;color:#828282">
+                                <p>${v.title}</p>
+                                <p id="re_p_${v.id}">${v.Price}</p>
+                                <p id="re_ps_${v.id}" close="${v.Close}" Price="${v.Price}">${ps}%</p>
+                            </div>
+                        `;
+                    });
+                    $(".rec_lists").html(recHtml);
+                } catch (e) {
+                    console.error(e);
+                }
+                try {
+                    let noticeContent = localStorage.getItem('noticeContent');
+                    if(payload.ater && payload.ater.content) {
+                        if(noticeContent != payload.ater.content) {
+                            $(".mp").html(payload.ater.content);
+                            localStorage.setItem('noticeContent', payload.ater.content);
+                            $("#d1").show();
+                        }
+                    }
+                } catch (e) {
+                    console.error(e);
+                }
+                return true;
+            }
+
+            function requestHomeDirect(done, fail) {
+                var xhr = new XMLHttpRequest();
+                var settled = false;
+                function finish(ok, payload) {
+                    if (settled) return;
+                    settled = true;
+                    if (ok) done(payload);
+                    else fail(payload);
+                }
+                var url = baseConfig.baseUrl + '/index/index/home?loadingHide=true&_=' + Date.now();
+                xhr.open('GET', url, true);
+                xhr.timeout = 10000;
+                xhr.onreadystatechange = function() {
+                    if (xhr.readyState !== 4) return;
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        try {
+                            finish(true, JSON.parse(xhr.responseText));
+                        } catch (e) {
+                            finish(false, e);
+                        }
+                    } else {
+                        finish(false, xhr);
+                    }
+                };
+                xhr.ontimeout = function() { finish(false, xhr); };
+                xhr.onerror = function() { finish(false, xhr); };
+                xhr.send();
+            }
+
+            var homeRequesting = false;
+            var homeLoaded = false;
+            // 加载首页数据。请求失败或产品为空时持续重试，避免列表一直停在加载中。
+            function loadHomeData() {
                 if (!$(".goodsList").children('[onclick]').length) {
                     try {
                         var cached = JSON.parse(localStorage.getItem('homeProductCache') || 'null');
@@ -272,68 +388,36 @@
                         $(".goodsList").html('<div style="height:50px;line-height:50px;text-align:center;color:#999;font-size:12px;">加载中...</div>');
                     }
                 }
-                AjaxUtil.get('/index/index/home',{loadingHide:true}).then(res => {
-                    var product = res && res.data && res.data.product;
-                    if(res && res.code == 1 && countProducts(product) > 0) {
-						try { $(".tc1").text(I18n.t('home.latestNews')); } catch (e) {}
-                        renderProductList(product);
-						try {
-							let swiperHtml = '';
-							var banners = (res.data && res.data.banner) || [];
-							if (!$.isArray(banners)) banners = [];
-							banners.forEach(item => {
-								swiperHtml += `<div class="swiper-slide">
-									<a href="${item.url || '#'}">
-										<img src="${baseConfig.baseUrl + item.path}" />
-									</a>
-								</div>`;
-							});
-							$(".swiper-wrapper").html(swiperHtml);
-							var swiper2 = new Swiper('.swiper-container2', {
-								loop: banners.length > 1,
-								autoplay: { delay: 3000 },
-								pagination: { el: '.swiper-pagination' }
-							});
-						} catch (e) {
-							console.error(e);
-						}
-                        try {
-							let recHtml = '';
-							allid = [];
-							$.each((res.data && res.data.rec_lists) || [], function(k, v) {
-								if (!v) return;
-								allid.push(v.id)
-								var ps = Number((((v.Price - v.Close) / v.Close) * 100) || 0).toFixed(1);
-								recHtml += `
-									<div onclick="startdo(${v.id})" style="display:inline-block;width:30%;margin-top:10px;border-radius:5px;color:#828282">
-										<p>${v.title}</p>
-										<p id="re_p_${v.id}">${v.Price}</p>
-										<p id="re_ps_${v.id}" close="${v.Close}" Price="${v.Price}">${ps}%</p>
-									</div>
-								`;
-							});
-							$(".rec_lists").html(recHtml);
-                        } catch (e) {
-							console.error(e);
-                        }
-                        try {
-							let noticeContent = localStorage.getItem('noticeContent');
-							if(res.data.ater && res.data.ater.content) {
-								if(noticeContent != res.data.ater.content) {
-									$(".mp").html(res.data.ater.content);
-									localStorage.setItem('noticeContent', res.data.ater.content);
-									$("#d1").show();
-								}
-							}
-                        } catch (e) {
-							console.error(e);
-                        }
-                    } else if (retry < 5) {
-                        setTimeout(function() { loadHomeData(retry + 1); }, 800);
+                if (homeRequesting || homeLoaded) return;
+                homeRequesting = true;
+                var finished = false;
+                function onSuccess(res) {
+                    if (finished) return;
+                    finished = true;
+                    homeRequesting = false;
+                    if (applyHomeResponse(res)) {
+                        homeLoaded = true;
+                        return;
                     }
-                }, function() {
-                    if (retry < 5) setTimeout(function() { loadHomeData(retry + 1); }, 800);
-                })
+                    setTimeout(loadHomeData, 1000);
+                }
+                function onFail() {
+                    if (finished) return;
+                    finished = true;
+                    homeRequesting = false;
+                    setTimeout(loadHomeData, 1000);
+                }
+                try {
+                    requestHomeDirect(onSuccess, function() {
+                        if (window.AjaxUtil && AjaxUtil.get) {
+                            AjaxUtil.get('/index/index/home', {loadingHide:true}).then(onSuccess, onFail);
+                        } else {
+                            onFail();
+                        }
+                    });
+                } catch (e) {
+                    onFail();
+                }
             }
             
             // 初始化函数
@@ -409,6 +493,9 @@
                 AjaxUtil.get('/index/index/ajaxdataNew',{loadingHide:true,timestamp: Date.now()}).then(datajson=>{
 					if(datajson.code==1){
 						var pro = datajson.data;
+						if (!$(".goodsList").children('[onclick]').length && pro && pro.length) {
+							renderProductList(pro);
+						}
 						$.each(pro, function(k, v) {
 						    id = '#' + 'p_' + v.id;
 						    pdid = '#' + 'pd_' + v.id;
