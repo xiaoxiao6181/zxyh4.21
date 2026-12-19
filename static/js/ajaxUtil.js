@@ -55,12 +55,15 @@ window.AjaxUtil = (function($) {
   // 响应拦截器（成功后处理）
   function responseInterceptor(response) {
     // 示例：统一处理业务错误（如 code 不为 200）
+    if (!response || typeof response !== 'object') {
+      return response;
+    }
     const res = response.data;
 
 	if(response.code==5001){
 		location.href='./login.html'
 	}
-    if (res.code && res.code !== 200) {
+    if (res && res.code && res.code !== 200) {
       console.log(`业务错误：${res.msg || '操作失败'}`);
       return Promise.reject(res); // 抛出自定义错误
     }
@@ -114,6 +117,9 @@ window.AjaxUtil = (function($) {
 
     // 显示加载
 	// console.log('loadingHide',loadingHide)
+	if(!options.data){
+		options.data = {};
+	}
 	if(!options.data.loadingHide){
 		loading.show();
 	}
