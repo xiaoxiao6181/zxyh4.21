@@ -233,38 +233,18 @@
             }
             
             // 加载首页数据
-            function loadHomeData() {
+            function loadHomeData(retry) {
                 AjaxUtil.get('/index/index/home',{loadingHide:true}).then(res => {
                     if(res.code == 1) {
 					
 						// 设置公告
 						$(".tc1").text(I18n.t('home.latestNews'));
 						// $(".mp").html(res.data.ater.content);
-						
-						// 生成Banner
-						let swiperHtml = '';
-						res.data.banner.forEach(item => {
-							swiperHtml += `<div class="swiper-slide">
-								<a href="${item.url || '#'}">
-									<img src="${baseConfig.baseUrl + item.path}" />
-								</a>
-							</div>`;
-						});
-						
-						$(".swiper-wrapper").html(swiperHtml);
-						
-						// 初始化Swiper
-						var swiper2 = new Swiper('.swiper-container2', {
-							loop: true,
-							autoplay: { delay: 3000 },
-							pagination: { el: '.swiper-pagination' }
-						});
-			
-                        
-                        
-                        // 生成产品列表
+
+                        // 先渲染产品列表，避免轮播初始化失败时列表一直空白
                         let productHtml = '';
-                        $.each(res.data.product, function(k, v) {
+                        $.each((res.data && res.data.product) || [], function(k, v) {
+                            if (!v) return;
                             productHtml += `
                                 <div style="align-items: center;display:flex;height: 50px;line-height: 50px;text-align: center;border-bottom: 1px solid rgb(165 160 160 / 20%);color: #656565;font-weight: bold;font-size:12px!important" onclick="startdo(${v.id})">
                                     <span id="in_${v.id}" style="width: 24.5%;" key="0">${v.title}</span>
@@ -275,6 +255,31 @@
                             `;
                         });
                         $(".goodsList").html(productHtml);
+						
+						// 生成Banner
+						let swiperHtml = '';
+						var banners = (res.data && res.data.banner) || [];
+						if (!$.isArray(banners)) banners = [];
+						banners.forEach(item => {
+							swiperHtml += `<div class="swiper-slide">
+								<a href="${item.url || '#'}">
+									<img src="${baseConfig.baseUrl + item.path}" />
+								</a>
+							</div>`;
+						});
+						
+						$(".swiper-wrapper").html(swiperHtml);
+						
+						// 初始化Swiper
+						try {
+							var swiper2 = new Swiper('.swiper-container2', {
+								loop: banners.length > 1,
+								autoplay: { delay: 3000 },
+								pagination: { el: '.swiper-pagination' }
+							});
+						} catch (e) {
+							console.error(e);
+						}
                         
                         // 生成推荐列表
                         let recHtml = '';
@@ -300,7 +305,11 @@
                                 $("#d1").show();
                             }
                         }
+                    } else if (!retry) {
+                        loadHomeData(true);
                     }
+                }, function() {
+                    if (!retry) loadHomeData(true);
                 })
             }
             
@@ -309,6 +318,9 @@
                 // 从localStorage获取保存的语言设置
                 const savedLang = localStorage.getItem('preferredLanguage') || I18n.defaultLang;
                 
+                // 产品列表不依赖语言文件，避免语言加载失败时列表空白
+                loadHomeData();
+
                 // 初始化语言
                 I18n.init(savedLang).then(() => {
                     console.log('首页语言初始化完成:', I18n.currentLang);
@@ -319,9 +331,6 @@
                         langlist += `<span onclick="changelang('${item.value}')">${item.name}</span><br>`;
                     });
                     $('#langlist').html(langlist);
-                    
-                    // 加载首页数据
-					loadHomeData()
 					// setInterval(loadHomeData,1000)
                     
                     
