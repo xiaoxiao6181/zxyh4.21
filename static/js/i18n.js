@@ -13,18 +13,33 @@ const I18n = {
     return this.loadLanguage(lang);
   },
   
-  // 加载语言文件
+  // 加载语言文件。失败时回退到默认语言，并且仍然让调用方继续执行。
   loadLanguage: function(lang) {
-    return $.getJSON(`./lang/${lang}.json`)
-      .then(translations => {
-        this.translations = translations;
-        this.applyTranslations();
-        return translations;
+    var self = this;
+    var dfd = $.Deferred();
+    $.getJSON('./lang/' + lang + '.json')
+      .done(function(translations) {
+        self.translations = translations || {};
+        self.currentLang = lang;
+        try {
+          self.applyTranslations();
+        } catch (e) {
+          console.error(e);
+        }
+        dfd.resolve(self.translations);
       })
-      .fail(error => {
-        console.error(`Failed to load language: ${lang}`, error);
-        return this.loadLanguage(this.defaultLang);
+      .fail(function(error) {
+        console.error('Failed to load language: ' + lang, error);
+        if (lang !== self.defaultLang) {
+          self.loadLanguage(self.defaultLang).done(function(translations) {
+            dfd.resolve(translations);
+          });
+        } else {
+          self.translations = self.translations || {};
+          dfd.resolve(self.translations);
+        }
       });
+    return dfd.promise();
   },
   
   // 获取翻译 - 支持嵌套对象访问
