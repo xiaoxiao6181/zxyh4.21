@@ -232,46 +232,63 @@
                 }
             }
             
-            // 加载首页数据
-            function loadHomeData(retry) {
-                AjaxUtil.get('/index/index/home',{loadingHide:true}).then(res => {
-                    if(res.code == 1) {
-					
-						// 设置公告
-						$(".tc1").text(I18n.t('home.latestNews'));
-						// $(".mp").html(res.data.ater.content);
+            function countProducts(product) {
+                if (!product) return 0;
+                if ($.isArray(product)) return product.length;
+                var n = 0;
+                $.each(product, function(k, v) { if (v) n++; });
+                return n;
+            }
 
-                        // 先渲染产品列表，避免轮播初始化失败时列表一直空白
-                        let productHtml = '';
-                        $.each((res.data && res.data.product) || [], function(k, v) {
-                            if (!v) return;
-                            productHtml += `
-                                <div style="align-items: center;display:flex;height: 50px;line-height: 50px;text-align: center;border-bottom: 1px solid rgb(165 160 160 / 20%);color: #656565;font-weight: bold;font-size:12px!important" onclick="startdo(${v.id})">
-                                    <span id="in_${v.id}" style="width: 24.5%;" key="0">${v.title}</span>
-                                    <span style="width: 24.5%;line-height: 30px;height: 30px;border-radius: 5px;color: white;background: rgb(236, 77, 112);" id="p_${v.id}">${v.Price}</span>
-                                    <span style="width: 24.5%;" id="L_${v.id}">${v.Low}</span>
-                                    <span style="width: 24.5%;" id="H_${v.id}">${v.High}</span>
-                                </div>
-                            `;
-                        });
-                        $(".goodsList").html(productHtml);
-						
-						// 生成Banner
-						let swiperHtml = '';
-						var banners = (res.data && res.data.banner) || [];
-						if (!$.isArray(banners)) banners = [];
-						banners.forEach(item => {
-							swiperHtml += `<div class="swiper-slide">
-								<a href="${item.url || '#'}">
-									<img src="${baseConfig.baseUrl + item.path}" />
-								</a>
-							</div>`;
-						});
-						
-						$(".swiper-wrapper").html(swiperHtml);
-						
-						// 初始化Swiper
+            function renderProductList(product) {
+                var productHtml = '';
+                $.each(product || [], function(k, v) {
+                    if (!v) return;
+                    productHtml += `
+                        <div style="align-items: center;display:flex;height: 50px;line-height: 50px;text-align: center;border-bottom: 1px solid rgb(165 160 160 / 20%);color: #656565;font-weight: bold;font-size:12px!important" onclick="startdo(${v.id})">
+                            <span id="in_${v.id}" style="width: 24.5%;" key="0">${v.title}</span>
+                            <span style="width: 24.5%;line-height: 30px;height: 30px;border-radius: 5px;color: white;background: rgb(236, 77, 112);" id="p_${v.id}">${v.Price}</span>
+                            <span style="width: 24.5%;" id="L_${v.id}">${v.Low}</span>
+                            <span style="width: 24.5%;" id="H_${v.id}">${v.High}</span>
+                        </div>
+                    `;
+                });
+                if (!productHtml) return false;
+                $(".goodsList").html(productHtml);
+                try { localStorage.setItem('homeProductCache', JSON.stringify(product)); } catch (e) {}
+                return true;
+            }
+
+            // 加载首页数据。请求失败或产品为空时继续重试，避免登录后列表偶发空白。
+            function loadHomeData(retry) {
+                retry = retry || 0;
+                if (!$(".goodsList").children('[onclick]').length) {
+                    try {
+                        var cached = JSON.parse(localStorage.getItem('homeProductCache') || 'null');
+                        if (!renderProductList(cached)) {
+                            $(".goodsList").html('<div style="height:50px;line-height:50px;text-align:center;color:#999;font-size:12px;">加载中...</div>');
+                        }
+                    } catch (e) {
+                        $(".goodsList").html('<div style="height:50px;line-height:50px;text-align:center;color:#999;font-size:12px;">加载中...</div>');
+                    }
+                }
+                AjaxUtil.get('/index/index/home',{loadingHide:true}).then(res => {
+                    var product = res && res.data && res.data.product;
+                    if(res && res.code == 1 && countProducts(product) > 0) {
+						try { $(".tc1").text(I18n.t('home.latestNews')); } catch (e) {}
+                        renderProductList(product);
 						try {
+							let swiperHtml = '';
+							var banners = (res.data && res.data.banner) || [];
+							if (!$.isArray(banners)) banners = [];
+							banners.forEach(item => {
+								swiperHtml += `<div class="swiper-slide">
+									<a href="${item.url || '#'}">
+										<img src="${baseConfig.baseUrl + item.path}" />
+									</a>
+								</div>`;
+							});
+							$(".swiper-wrapper").html(swiperHtml);
 							var swiper2 = new Swiper('.swiper-container2', {
 								loop: banners.length > 1,
 								autoplay: { delay: 3000 },
@@ -280,36 +297,42 @@
 						} catch (e) {
 							console.error(e);
 						}
-                        
-                        // 生成推荐列表
-                        let recHtml = '';
-                        $.each(res.data.rec_lists, function(k, v) {
-							allid.push(v.id)
-                            var ps = Number((((v.Price - v.Close) / v.Close) * 100) || 0).toFixed(1);
-                            recHtml += `
-                                <div onclick="startdo(${v.id})" style="display:inline-block;width:30%;margin-top:10px;border-radius:5px;color:#828282">
-                                    <p>${v.title}</p>
-                                    <p id="re_p_${v.id}">${v.Price}</p>
-                                    <p id="re_ps_${v.id}" close="${v.Close}" Price="${v.Price}">${ps}%</p>
-                                </div>
-                            `;
-                        });
-                        $(".rec_lists").html(recHtml);
-                        
-                        // 显示公告弹窗
-                        let noticeContent = localStorage.getItem('noticeContent');
-                        if(res.data.ater && res.data.ater.content) {
-                            if(noticeContent != res.data.ater.content) {
-								$(".mp").html(res.data.ater.content);
-                                localStorage.setItem('noticeContent', res.data.ater.content);
-                                $("#d1").show();
-                            }
+                        try {
+							let recHtml = '';
+							allid = [];
+							$.each((res.data && res.data.rec_lists) || [], function(k, v) {
+								if (!v) return;
+								allid.push(v.id)
+								var ps = Number((((v.Price - v.Close) / v.Close) * 100) || 0).toFixed(1);
+								recHtml += `
+									<div onclick="startdo(${v.id})" style="display:inline-block;width:30%;margin-top:10px;border-radius:5px;color:#828282">
+										<p>${v.title}</p>
+										<p id="re_p_${v.id}">${v.Price}</p>
+										<p id="re_ps_${v.id}" close="${v.Close}" Price="${v.Price}">${ps}%</p>
+									</div>
+								`;
+							});
+							$(".rec_lists").html(recHtml);
+                        } catch (e) {
+							console.error(e);
                         }
-                    } else if (!retry) {
-                        loadHomeData(true);
+                        try {
+							let noticeContent = localStorage.getItem('noticeContent');
+							if(res.data.ater && res.data.ater.content) {
+								if(noticeContent != res.data.ater.content) {
+									$(".mp").html(res.data.ater.content);
+									localStorage.setItem('noticeContent', res.data.ater.content);
+									$("#d1").show();
+								}
+							}
+                        } catch (e) {
+							console.error(e);
+                        }
+                    } else if (retry < 5) {
+                        setTimeout(function() { loadHomeData(retry + 1); }, 800);
                     }
                 }, function() {
-                    if (!retry) loadHomeData(true);
+                    if (retry < 5) setTimeout(function() { loadHomeData(retry + 1); }, 800);
                 })
             }
             
@@ -370,11 +393,15 @@
                     $("#d1").hide();
                 });
                 
-                // 初始化Swiper
-                var swiper2 = new Swiper('.swiper-container2', {
-                    loop: true,
-                    autoplay: { delay: 3000 }
-                });
+                // 初始化Swiper。空轮播启用 loop 时可能抛错，不能影响后面的产品刷新。
+                try {
+                    var swiper2 = new Swiper('.swiper-container2', {
+                        loop: false,
+                        autoplay: { delay: 3000 }
+                    });
+                } catch (e) {
+                    console.error(e);
+                }
             });
             
             // 获取实时数据（原有的定时更新函数保持不变）
