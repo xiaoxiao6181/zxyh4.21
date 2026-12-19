@@ -9,9 +9,7 @@ const baseConfig = {
 	// baseUrl:'http://127.0.0.1',
 	timeout: 10000, // 超时时间（毫秒）
 	headers: {
-	  'Content-Type': 'application/json',
-	  'X-Requested-With': 'XMLHttpRequest',
-	  "token":window.localStorage.getItem('token')
+	  'X-Requested-With': 'XMLHttpRequest'
 	}
 };
 
@@ -44,8 +42,19 @@ window.AjaxUtil = (function($) {
   function requestInterceptor(config) {
     // 示例：添加 token
     const token = localStorage.getItem('token');
+    config.headers = config.headers || {};
     if (token) {
       config.headers['Token'] = `${token}`;
+      config.headers['token'] = `${token}`;
+    } else {
+      delete config.headers['Token'];
+      delete config.headers['token'];
+    }
+    var method = String(config.method || config.type || 'GET').toUpperCase();
+    if (method === 'GET' || method === 'HEAD') {
+      delete config.headers['Content-Type'];
+    } else if (!config.headers['Content-Type'] && config.contentType !== false) {
+      config.headers['Content-Type'] = 'application/json';
     }
     // 拼接完整 URL
     config.url = baseConfig.baseUrl + config.url;
