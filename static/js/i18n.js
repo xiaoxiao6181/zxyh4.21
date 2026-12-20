@@ -44,6 +44,10 @@ const I18n = {
   
   // 获取翻译 - 支持嵌套对象访问
   t: function(key, params = {}) {
+    if (!key) return '';
+    if (!this.translations || !Object.keys(this.translations).length) {
+      return '';
+    }
     const keys = key.split('.');
     let text = keys.reduce((obj, k) => {
       return obj && typeof obj === 'object' ? obj[k] : undefined;
@@ -51,7 +55,7 @@ const I18n = {
     
     if (text === undefined) {
       console.warn(`Translation missing for key: ${key}`);
-      return key;
+      return '';
     }
     
     if (typeof text === 'string') {
@@ -71,9 +75,15 @@ const I18n = {
     // 翻译所有带有 data-i18n 属性的元素
     $('[data-i18n]').each((index, element) => {
       const $element = $(element);
-      const key = $element.data('i18n');
+      const key = $element.attr('data-i18n') || $element.data('i18n');
       const params = $element.data('i18n-params') ? JSON.parse($element.data('i18n-params')) : {};
-      $element.text(this.t(key, params));
+      const text = this.t(key, params);
+      if (!text) return;
+      if (element.tagName === 'TITLE') {
+        document.title = text;
+        return;
+      }
+      $element.text(text);
     });
     
     // 翻译所有带有 data-i18n-placeholder 属性的输入框
