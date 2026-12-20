@@ -200,7 +200,7 @@ window.AjaxUtil = (function($) {
 // });
 if(!(location.pathname.search('login.html')>0)&&!(location.pathname.search('reg.html')>0)){
     setInterval(function(){
-        AjaxUtil.get('/index/login/uplastOptionTime?loadingHide=true').then(res => {
+        AjaxUtil.get('/index/login/uplastOptionTime', {loadingHide:true}).then(res => {
     
     
     	
