@@ -297,7 +297,7 @@
                                     </a>
                                 </span>
                             </div>
-                            <div class="title title-center header-item goodstitle" style="transition-duration: 0ms; transform: translate3d(0px, 0px, 0px); left: 48px; right: 48px;font-size:18px;" data-i18n="product.trading">交易</div>
+                            <div class="title title-center header-item goodstitle" style="transition-duration: 0ms; transform: translate3d(0px, 0px, 0px); left: 48px; right: 48px;font-size:18px;">交易</div>
                         </ion-header-bar>
                     </div>
                 </ion-nav-bar>
@@ -753,7 +753,7 @@
         let currentLang = localStorage.getItem('preferredLanguage') || 'zh-CN';
         I18n.init(currentLang).then(() => {
             console.log('交易页面语言初始化完成:', I18n.currentLang);
-            // updateUIText();
+            updateUIText();
             getGoodInfo();
             
             // 监听语言变化
@@ -768,15 +768,21 @@
             if (typeof I18n === 'undefined') return;
             
             // 更新页面标题
-            document.title = I18n.t('product.tradePageTitle');
+            var pageTitle = I18n.t('product.tradePageTitle');
+            if (pageTitle) document.title = pageTitle;
             
             // 更新所有带有data-i18n属性的元素
             $('[data-i18n]').each(function() {
                 const $elem = $(this);
-                const key = $elem.data('i18n');
+                if ($elem.hasClass('goodstitle')) return;
+                const key = $elem.attr('data-i18n') || $elem.data('i18n');
                 const text = I18n.t(key);
                 if (text) {
-                    $elem.text(text);
+                    if (this.tagName === 'TITLE') {
+                        document.title = text;
+                    } else {
+                        $elem.text(text);
+                    }
                 }
             });
             
@@ -834,7 +840,7 @@
         }
         
         function getGoodInfo(){
-            AjaxUtil.get('/index/index/goods?id='+goodsId).then(res=>{
+            AjaxUtil.get('/index/index/goods?id='+goodsId, {loadingHide:true}).then(res=>{
                 if(res.code==1){
                     let info=res.data.info;
                     $(".goodstitle").text(info.title);
@@ -932,16 +938,8 @@
             };
         }
         
-        // 在页面加载完成后更新文本
-        $(document).ready(function() {
-            // 初始更新
-            updateUIText();
-            
-            // 监听动态添加的元素（如果有）
-            $(document).on('DOMNodeInserted', function(e) {
-                setTimeout(updateUIText, 100);
-            });
-        });
+        // 语言文件加载完成后再翻译，避免把标题写成 product.tradePageTitle 这类 key。
+        // 不能监听 DOMNodeInserted：updateUIText 改文字本身会再次插入节点，造成标题反复跳动和页面卡顿。
         
     </script>
     <script>
