@@ -228,6 +228,7 @@ function getMaindata(ctype) {
 		"interval": interval
 	}
 	console.log(AjaxUtil)
+	options.loadingHide = true;
 	AjaxUtil.get('/index/index/getkdata',options).then(res => {
 	  
 		let jdatadata=res.data
